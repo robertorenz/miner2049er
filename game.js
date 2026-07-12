@@ -1,12 +1,14 @@
 'use strict';
 /* ============================================================
    MINER 2049ER — a Bounty Bob tribute
-   Claim every platform section, ride the lift, mind the mutants.
+   Ten stations: claiming, ladders, lifts, chutes, transporters
+   and the cannon. Mind the mutants.
    ============================================================ */
 
 const TILE = 20, W = 800, H = 560;
 const GRAV = 0.35, JUMPV = -6.2, SPEED = 2.3, CLIMB = 1.8, TERMV = 8;
 const MAXFALL = 115;                 // px of fall Bob survives
+const SLIDE_SPD = 3.4;               // px/frame down a chute
 const SCARE_TIME = 7 * 60;           // frames mutants stay edible
 const RESPAWN_TIME = 9 * 60;         // frames before an eaten mutant returns
 
@@ -120,6 +122,8 @@ const ITEM_TYPES = {
     '..BB....', '..BB....', '..BB....', '..BB....', '..BBB...', '..BBBBB.', '.KKKKKK.', '........'] }
 };
 
+const TP_COLORS = ['#3ECF8E', '#4A90D9', '#F0A833'];
+
 function drawMap(g, map, pal, cx, by, s, flip) {
   const h = map.length, w = map[0].length;
   g.save();
@@ -138,10 +142,14 @@ function drawMap(g, map, pal, cx, by, s, flip) {
 }
 
 /* ---------------- level data ----------------
-   platforms: x,y,w in tiles (y = surface row)
-   ladders:   x tile col, y1 top row, y2 bottom row
-   items:     tile col, row, type
-   mutants:   platform index, speed
+   platforms:    x,y,w in tiles (y = surface row)
+   ladders:      x tile col, y1 top row, y2 bottom row
+   items:        tile col, row, type
+   mutants:      platform index, speed, off (spawn 0..1 along platform)
+   slides:       x,y = top tile, dir +1/-1, len tiles (45 degrees down)
+   transporters: x tile col, y row, g group (booths cycle in listed order)
+   cannons:      x tile col, y row, pow launch speed, rail [minCol,maxCol]
+   elevator:     x,w in tiles, top/bot rows, spd px/frame
 ------------------------------------------------ */
 
 const LEVELS = [
@@ -212,6 +220,200 @@ const LEVELS = [
     mutants: [{ p: 0, spd: 0.9 }, { p: 3, spd: 1.0 }, { p: 7, spd: 1.0 }, { p: 9, spd: 1.1 }],
     elevator: { x: 24, w: 3, top: 11, bot: 27, spd: 1.0 },
     spawn: { x: 60, y: 520 }
+  },
+  {
+    name: 'THE CHUTES', time: 170,
+    platforms: [
+      { x: 0,  y: 26, w: 40 },
+      { x: 0,  y: 21, w: 12 }, { x: 20, y: 21, w: 14 },
+      { x: 4,  y: 16, w: 12 }, { x: 24, y: 16, w: 12 },
+      { x: 0,  y: 11, w: 10 }, { x: 14, y: 11, w: 12 }, { x: 30, y: 11, w: 10 },
+      { x: 8,  y: 6,  w: 24 }
+    ],
+    ladders: [
+      { x: 3,  y1: 21, y2: 26 }, { x: 28, y1: 21, y2: 26 },
+      { x: 6,  y1: 16, y2: 21 }, { x: 26, y1: 16, y2: 21 },
+      { x: 5,  y1: 11, y2: 16 }, { x: 32, y1: 11, y2: 16 },
+      { x: 22, y1: 11, y2: 21 },
+      { x: 15, y1: 6,  y2: 11 }, { x: 8,  y1: 6, y2: 11 }
+    ],
+    slides: [
+      { x: 32, y: 6,  dir: 1,  len: 5 },
+      { x: 8,  y: 6,  dir: -1, len: 5 },
+      { x: 16, y: 16, dir: 1,  len: 5 },
+      { x: 10, y: 11, dir: 1,  len: 5 }
+    ],
+    items: [
+      { x: 2,  y: 21, t: 'lantern' }, { x: 30, y: 21, t: 'pickaxe' },
+      { x: 18, y: 11, t: 'coffee' }, { x: 20, y: 6, t: 'dynamite' },
+      { x: 34, y: 11, t: 'wrench' }
+    ],
+    mutants: [{ p: 0, spd: 0.9 }, { p: 2, spd: 1.0 }, { p: 8, spd: 1.0 }],
+    spawn: { x: 110, y: 520 }
+  },
+  {
+    name: 'TRANSPORTER BAY', time: 180,
+    platforms: [
+      { x: 0,  y: 26, w: 40 },
+      { x: 2,  y: 21, w: 10 }, { x: 28, y: 21, w: 10 },
+      { x: 0,  y: 16, w: 8 },  { x: 16, y: 16, w: 8 }, { x: 32, y: 16, w: 8 },
+      { x: 4,  y: 11, w: 12 }, { x: 24, y: 11, w: 12 },
+      { x: 12, y: 6,  w: 16 }
+    ],
+    ladders: [
+      { x: 4,  y1: 21, y2: 26 }, { x: 30, y1: 21, y2: 26 },
+      { x: 3,  y1: 16, y2: 21 }, { x: 33, y1: 16, y2: 21 },
+      { x: 14, y1: 6,  y2: 11 }
+    ],
+    transporters: [
+      { x: 20, y: 26, g: 0 }, { x: 19, y: 16, g: 0 }, { x: 25, y: 6, g: 0 },
+      { x: 1,  y: 16, g: 1 }, { x: 6,  y: 11, g: 1 }, { x: 33, y: 11, g: 1 }
+    ],
+    items: [
+      { x: 10, y: 21, t: 'lantern' }, { x: 36, y: 21, t: 'wrench' },
+      { x: 22, y: 16, t: 'pickaxe' }, { x: 8,  y: 11, t: 'boot' },
+      { x: 28, y: 11, t: 'coffee' }, { x: 13, y: 6, t: 'dynamite' }
+    ],
+    mutants: [{ p: 0, spd: 1.0 }, { p: 8, spd: 1.0 }, { p: 7, spd: 0.9 }],
+    spawn: { x: 60, y: 520 }
+  },
+  {
+    name: 'SLURRY RUN', time: 180,
+    platforms: [
+      { x: 0,  y: 26, w: 17 }, { x: 20, y: 26, w: 20 },
+      { x: 6,  y: 21, w: 10 }, { x: 24, y: 21, w: 10 },
+      { x: 0,  y: 16, w: 10 }, { x: 14, y: 16, w: 12 }, { x: 30, y: 16, w: 10 },
+      { x: 6,  y: 11, w: 10 }, { x: 21, y: 11, w: 13 },
+      { x: 0,  y: 6,  w: 16 }, { x: 26, y: 6, w: 14 }
+    ],
+    ladders: [
+      { x: 8,  y1: 21, y2: 26 }, { x: 26, y1: 21, y2: 26 },
+      { x: 7,  y1: 16, y2: 21 }, { x: 15, y1: 16, y2: 21 }, { x: 31, y1: 16, y2: 21 },
+      { x: 24, y1: 11, y2: 16 }, { x: 8,  y1: 11, y2: 16 },
+      { x: 10, y1: 6,  y2: 11 }, { x: 28, y1: 6,  y2: 11 }
+    ],
+    slides: [
+      { x: 16, y: 6,  dir: 1,  len: 5 },
+      { x: 34, y: 11, dir: 1,  len: 5 },
+      { x: 6,  y: 21, dir: -1, len: 5 }
+    ],
+    items: [
+      { x: 14, y: 26, t: 'wrench' }, { x: 36, y: 26, t: 'lantern' },
+      { x: 12, y: 21, t: 'pickaxe' }, { x: 2, y: 16, t: 'coffee' },
+      { x: 4,  y: 6,  t: 'dynamite' }, { x: 36, y: 6, t: 'boot' }
+    ],
+    mutants: [{ p: 1, spd: 1.0 }, { p: 5, spd: 1.0 }, { p: 9, spd: 1.0 }, { p: 8, spd: 0.9 }],
+    spawn: { x: 40, y: 520 }
+  },
+  {
+    name: 'THE GANTRY', time: 190,
+    platforms: [
+      { x: 0,  y: 26, w: 20 }, { x: 23, y: 26, w: 17 },
+      { x: 0,  y: 21, w: 12 }, { x: 26, y: 21, w: 12 },
+      { x: 4,  y: 16, w: 12 }, { x: 24, y: 16, w: 12 },
+      { x: 0,  y: 11, w: 14 }, { x: 26, y: 11, w: 14 },
+      { x: 8,  y: 6,  w: 12 }, { x: 23, y: 6,  w: 10 }
+    ],
+    ladders: [
+      { x: 2,  y1: 21, y2: 26 }, { x: 28, y1: 21, y2: 26 },
+      { x: 6,  y1: 16, y2: 21 }, { x: 30, y1: 16, y2: 21 },
+      { x: 5,  y1: 11, y2: 16 }, { x: 28, y1: 11, y2: 16 }
+    ],
+    transporters: [
+      { x: 16, y: 26, g: 0 }, { x: 36, y: 11, g: 0 }
+    ],
+    items: [
+      { x: 8,  y: 21, t: 'lantern' }, { x: 34, y: 21, t: 'wrench' },
+      { x: 12, y: 16, t: 'pickaxe' }, { x: 32, y: 16, t: 'coffee' },
+      { x: 16, y: 6,  t: 'dynamite' }, { x: 30, y: 6, t: 'boot' }
+    ],
+    mutants: [{ p: 0, spd: 1.0 }, { p: 3, spd: 1.0 }, { p: 6, spd: 1.0 }, { p: 5, spd: 1.1 }],
+    elevator: { x: 20, w: 3, top: 6, bot: 27, spd: 1.5 },
+    spawn: { x: 60, y: 520 }
+  },
+  {
+    name: 'SHAFT & CHUTE', time: 190,
+    platforms: [
+      { x: 0,  y: 26, w: 12 }, { x: 15, y: 26, w: 10 }, { x: 28, y: 26, w: 12 },
+      { x: 4,  y: 21, w: 10 }, { x: 20, y: 21, w: 12 },
+      { x: 0,  y: 16, w: 10 }, { x: 14, y: 16, w: 10 }, { x: 28, y: 16, w: 12 },
+      { x: 6,  y: 11, w: 12 }, { x: 24, y: 11, w: 10 },
+      { x: 0,  y: 6,  w: 14 }, { x: 20, y: 6,  w: 16 }
+    ],
+    ladders: [
+      { x: 6,  y1: 21, y2: 26 }, { x: 22, y1: 21, y2: 26 },
+      { x: 5,  y1: 16, y2: 21 }, { x: 21, y1: 16, y2: 21 }, { x: 30, y1: 16, y2: 21 },
+      { x: 8,  y1: 11, y2: 16 }, { x: 30, y1: 11, y2: 16 },
+      { x: 10, y1: 6,  y2: 11 }, { x: 26, y1: 6,  y2: 11 }
+    ],
+    slides: [
+      { x: 18, y: 11, dir: 1,  len: 5 },
+      { x: 34, y: 11, dir: 1,  len: 5 },
+      { x: 20, y: 6,  dir: -1, len: 5 }
+    ],
+    transporters: [
+      { x: 34, y: 26, g: 0 }, { x: 2, y: 6, g: 0 }
+    ],
+    items: [
+      { x: 2,  y: 26, t: 'wrench' }, { x: 18, y: 26, t: 'boot' },
+      { x: 10, y: 21, t: 'lantern' }, { x: 26, y: 21, t: 'pickaxe' },
+      { x: 5,  y: 6,  t: 'coffee' }, { x: 28, y: 6, t: 'dynamite' }
+    ],
+    mutants: [{ p: 1, spd: 1.0 }, { p: 4, spd: 1.0 }, { p: 8, spd: 1.0 }, { p: 11, spd: 1.1 }],
+    spawn: { x: 40, y: 520 }
+  },
+  {
+    name: 'THE GAUNTLET', time: 190,
+    platforms: [
+      { x: 0,  y: 26, w: 40 },
+      { x: 0,  y: 21, w: 8 },  { x: 12, y: 21, w: 7 }, { x: 22, y: 21, w: 7 }, { x: 33, y: 21, w: 7 },
+      { x: 4,  y: 16, w: 8 },  { x: 16, y: 16, w: 8 }, { x: 28, y: 16, w: 8 },
+      { x: 0,  y: 11, w: 7 },  { x: 10, y: 11, w: 8 }, { x: 21, y: 11, w: 8 }, { x: 32, y: 11, w: 8 },
+      { x: 6,  y: 6,  w: 12 }, { x: 22, y: 6,  w: 12 }
+    ],
+    ladders: [
+      { x: 3,  y1: 21, y2: 26 }, { x: 14, y1: 21, y2: 26 }, { x: 25, y1: 21, y2: 26 }, { x: 35, y1: 21, y2: 26 },
+      { x: 6,  y1: 16, y2: 21 }, { x: 17, y1: 16, y2: 21 }, { x: 28, y1: 16, y2: 21 }, { x: 33, y1: 16, y2: 21 },
+      { x: 5,  y1: 11, y2: 16 }, { x: 16, y1: 11, y2: 16 }, { x: 22, y1: 11, y2: 16 }, { x: 34, y1: 11, y2: 16 },
+      { x: 12, y1: 6,  y2: 11 }, { x: 26, y1: 6,  y2: 11 }
+    ],
+    items: [
+      { x: 1,  y: 21, t: 'lantern' }, { x: 27, y: 21, t: 'wrench' },
+      { x: 8,  y: 16, t: 'pickaxe' }, { x: 30, y: 16, t: 'coffee' },
+      { x: 8,  y: 6,  t: 'dynamite' }, { x: 31, y: 6, t: 'boot' }
+    ],
+    mutants: [
+      { p: 0, spd: 1.1, off: 0.3 }, { p: 0, spd: 0.9, off: 0.7 },
+      { p: 6, spd: 1.0 }, { p: 9, spd: 1.0 }, { p: 13, spd: 1.0 }
+    ],
+    spawn: { x: 60, y: 520 }
+  },
+  {
+    name: 'THE CANNON', time: 200,
+    platforms: [
+      { x: 0,  y: 26, w: 40 },
+      { x: 0,  y: 21, w: 10 }, { x: 30, y: 21, w: 10 },
+      { x: 8,  y: 16, w: 8 },  { x: 24, y: 16, w: 8 },
+      { x: 0,  y: 11, w: 8 },  { x: 16, y: 11, w: 8 }, { x: 32, y: 11, w: 8 },
+      { x: 4,  y: 6,  w: 12 }, { x: 24, y: 6,  w: 12 }
+    ],
+    ladders: [
+      { x: 3,  y1: 21, y2: 26 }, { x: 35, y1: 21, y2: 26 }
+    ],
+    cannons: [
+      { x: 20, y: 26, pow: 15, rail: [4, 36] },
+      { x: 19, y: 11, pow: 12, rail: [16, 23] }
+    ],
+    items: [
+      { x: 10, y: 16, t: 'dynamite' }, { x: 28, y: 16, t: 'coffee' },
+      { x: 2,  y: 11, t: 'wrench' }, { x: 36, y: 11, t: 'boot' },
+      { x: 8,  y: 6,  t: 'pickaxe' }, { x: 30, y: 6, t: 'lantern' }
+    ],
+    mutants: [
+      { p: 0, spd: 1.1, off: 0.25 }, { p: 0, spd: 1.0, off: 0.75 },
+      { p: 8, spd: 1.0 }, { p: 9, spd: 1.0 }
+    ],
+    spawn: { x: 60, y: 520 }
   }
 ];
 
@@ -243,7 +445,11 @@ const sfx = {
   munch:  () => tone(320, 130, 0.14, 'sawtooth', 0.12),
   die:    () => tone(400, 55, 0.6, 'sawtooth', 0.13),
   clear:  () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.13, 'square', 0.09, i * 0.11)),
-  life:   () => { tone(784, 784, 0.1, 'square', 0.1); tone(1047, 1047, 0.16, 'square', 0.1, 0.1); }
+  life:   () => { tone(784, 784, 0.1, 'square', 0.1); tone(1047, 1047, 0.16, 'square', 0.1, 0.1); },
+  tp:     () => { tone(1400, 350, 0.22, 'sine', 0.09); tone(350, 1400, 0.22, 'sine', 0.06, 0.03); },
+  clunk:  () => tone(220, 110, 0.09, 'square', 0.09),
+  cannon: () => { tone(70, 35, 0.5, 'sawtooth', 0.2); tone(500, 60, 0.3, 'square', 0.1); },
+  slide:  () => tone(500, 240, 0.15, 'sine', 0.05)
 };
 
 /* ---------------- state ---------------- */
@@ -263,9 +469,10 @@ let hiScore = +(localStorage.getItem('m2049-hi') || 0);
 let nextLifeAt = 10000;
 let level = null;             // runtime level
 let time = 0, timeMax = 1;
-let scareTimer = 0;
+let scareTimer = 0, tpCooldown = 0;
 let frame = 0, clearT = 0, deathT = 0, deathVy = 0;
 let floaters = [];            // {x,y,txt,t,col}
+let particles = [];           // {x,y,vx,vy,t,col}
 let bgCanvas = null;
 let claimAlt = false;
 let pausedFrom = null;
@@ -273,13 +480,19 @@ let pausedFrom = null;
 const pl = {
   px: 0, py: 0, vx: 0, vy: 0, facing: 1,
   onGround: false, climbing: false, ladder: null, ride: null,
+  sliding: null, inCannon: null, cannonFlight: false,
   apexY: 0, invuln: 0, anim: 0
 };
 
 const keys = { left: false, right: false, up: false, down: false };
-let jumpQueued = false;
+let jumpQueued = false, upQueued = false;
 
 /* ---------------- level construction ---------------- */
+
+function mutantHome(m) {
+  const p = level.platforms[m.p];
+  return (p.x + p.w * (m.off ?? 0.5)) * TILE;
+}
 
 function buildLevel(idx) {
   const def = LEVELS[idx];
@@ -292,19 +505,33 @@ function buildLevel(idx) {
     })),
     ladders: def.ladders,
     items: def.items.map(it => ({ ...it, taken: false })),
-    mutants: def.mutants.map(m => {
-      const p = def.platforms[m.p];
-      return {
-        p: m.p, spd: m.spd * diff,
-        x: (p.x + p.w / 2) * TILE, y: p.y * TILE,
-        dir: 1, dead: false, respawn: 0
-      };
-    }),
+    mutants: def.mutants.map(m => ({
+      p: m.p, spd: m.spd * diff, off: m.off ?? 0.5,
+      x: 0, y: def.platforms[m.p].y * TILE,
+      dir: 1, dead: false, respawn: 0
+    })),
+    slides: (def.slides || []).map(s => ({
+      dir: s.dir,
+      topX: s.x * TILE, topY: s.y * TILE,
+      len: s.len * TILE,
+      botX: (s.x + s.dir * s.len) * TILE, botY: (s.y + s.len) * TILE
+    })),
+    transporters: (def.transporters || []).map(tp => ({
+      g: tp.g, bx: (tp.x + 0.5) * TILE, rowY: tp.y * TILE
+    })),
+    tpGroups: {},
+    cannons: (def.cannons || []).map(c => ({
+      cx: (c.x + 0.5) * TILE, rowY: c.y * TILE, pow: c.pow,
+      r0: (c.rail[0] + 0.5) * TILE, r1: (c.rail[1] + 0.5) * TILE
+    })),
     elevator: null,
     spawn: def.spawn,
     total: def.platforms.reduce((s, p) => s + p.w, 0),
     claimedCount: 0
   };
+  for (const tp of L.transporters) {
+    (L.tpGroups[tp.g] = L.tpGroups[tp.g] || []).push(tp);
+  }
   if (def.elevator) {
     const e = def.elevator;
     L.elevator = {
@@ -347,13 +574,15 @@ function resetPlayer() {
   pl.px = level.spawn.x; pl.py = level.spawn.y;
   pl.vy = 0; pl.onGround = true; pl.climbing = false;
   pl.ladder = null; pl.ride = null; pl.facing = 1;
+  pl.sliding = null; pl.inCannon = null; pl.cannonFlight = false;
   pl.apexY = pl.py; pl.invuln = 120; pl.anim = 0;
-  jumpQueued = false;
+  jumpQueued = false; upQueued = false; tpCooldown = 0;
 }
 
 function startStation() {
   level = buildLevel((stationNum - 1) % LEVELS.length);
-  scareTimer = 0; floaters = [];
+  for (const m of level.mutants) m.x = mutantHome(m);
+  scareTimer = 0; floaters = []; particles = [];
   resetPlayer();
   state = 'playing';
 }
@@ -363,7 +592,7 @@ function startGame() {
   startStation();
 }
 
-/* ---------------- scoring ---------------- */
+/* ---------------- scoring & fx ---------------- */
 
 function addScore(n) {
   score += n;
@@ -375,6 +604,17 @@ function addScore(n) {
   if (score > hiScore) {
     hiScore = score;
     localStorage.setItem('m2049-hi', String(hiScore));
+  }
+}
+
+function burst(x, y, col, n) {
+  for (let i = 0; i < (n || 12); i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 3.2,
+      vy: (Math.random() - 0.5) * 3.2 - 0.6,
+      t: 24 + Math.random() * 12, col
+    });
   }
 }
 
@@ -410,6 +650,14 @@ function findLanding(prevY, newY) {
       }
     }
   }
+  for (const s of level.slides) {
+    const t = (pl.px - s.topX) * s.dir;
+    if (t < -4 || t > s.len + 4) continue;
+    const sy = s.topY + Math.max(0, Math.min(t, s.len));
+    if (prevY <= sy + 0.5 && newY >= sy) {
+      if (!best || sy < best.surf) best = { slide: s, surf: sy };
+    }
+  }
   const e = level.elevator;
   if (e) {
     const relPrev = prevY - e.prevY, relNew = newY - e.y;
@@ -433,12 +681,25 @@ function claimUnder(p) {
   }
 }
 
+function settleAt(y) {
+  pl.py = y;
+  const sup = findSupport();
+  if (sup) {
+    pl.onGround = true; pl.vy = 0; pl.apexY = pl.py;
+    pl.ride = sup.elev || null;
+    if (sup.plat) claimUnder(sup.plat);
+  } else {
+    pl.onGround = false; pl.vy = 0; pl.apexY = pl.py; pl.ride = null;
+  }
+}
+
 /* ---------------- death & clear ---------------- */
 
 function die() {
   if (state !== 'playing') return;
   state = 'dying';
   deathT = 0; deathVy = -4;
+  pl.inCannon = null; pl.sliding = null;
   sfx.die();
 }
 
@@ -460,8 +721,7 @@ function afterDeath() {
     time = timeMax;
     scareTimer = 0;
     for (const m of level.mutants) {
-      const p = level.platforms[m.p];
-      m.x = (p.x + p.w / 2) * TILE; m.dir = 1;
+      m.x = mutantHome(m); m.dir = 1;
       m.dead = false; m.respawn = 0;
     }
     resetPlayer();
@@ -510,13 +770,14 @@ function update() {
     if (clearT === 70) showClearModal();
     return;
   }
-  if (state !== 'playing') return;
+  if (state !== 'playing') { upQueued = false; return; }
 
   /* --- timers --- */
   time -= 1 / 60;
   if (time <= 0) { time = 0; die(); return; }
   if (scareTimer > 0) scareTimer--;
   if (pl.invuln > 0) pl.invuln--;
+  if (tpCooldown > 0) tpCooldown--;
 
   /* --- elevator --- */
   const e = level.elevator;
@@ -528,13 +789,41 @@ function update() {
   }
 
   /* --- player --- */
-  if (pl.climbing) {
+  if (pl.inCannon) {
+    const c = pl.inCannon;
+    let mv = 0;
+    if (keys.left) mv -= 1;
+    if (keys.right) mv += 1;
+    c.cx = Math.max(c.r0, Math.min(c.r1, c.cx + mv * 1.4));
+    pl.px = c.cx; pl.py = c.rowY;
+    if (jumpQueued || upQueued) {
+      pl.inCannon = null;
+      pl.vy = -c.pow; pl.onGround = false; pl.ride = null;
+      pl.cannonFlight = true; pl.apexY = pl.py;
+      sfx.cannon();
+      burst(c.cx, c.rowY - 40, '#F0A833', 16);
+      burst(c.cx, c.rowY - 40, '#9FB2C0', 10);
+    }
+    jumpQueued = false;
+  } else if (pl.climbing) {
     const lad = pl.ladder;
     const topY = lad.y1 * TILE, botY = lad.y2 * TILE;
     if (keys.up)   { pl.py -= CLIMB; pl.anim += 0.15; }
     if (keys.down) { pl.py += CLIMB; pl.anim += 0.15; }
     if (pl.py <= topY) { pl.py = topY; pl.climbing = false; pl.onGround = true; pl.vy = 0; pl.apexY = pl.py; }
     else if (pl.py >= botY) { pl.py = botY; pl.climbing = false; pl.onGround = true; pl.vy = 0; pl.apexY = pl.py; }
+  } else if (pl.sliding) {
+    const s = pl.sliding;
+    pl.px = Math.max(8, Math.min(W - 8, pl.px + s.dir * SLIDE_SPD));
+    pl.anim += 0.3;
+    const t = (pl.px - s.topX) * s.dir;
+    if (t >= s.len) {
+      pl.px = s.botX; pl.sliding = null;
+      settleAt(s.botY);
+    } else {
+      pl.py = s.topY + Math.max(0, t);
+      pl.apexY = pl.py;
+    }
   } else {
     let mv = 0;
     if (keys.left) mv -= 1;
@@ -542,76 +831,118 @@ function update() {
     if (mv !== 0) { pl.facing = mv; if (pl.onGround) pl.anim += 0.22; }
     pl.px = Math.max(8, Math.min(W - 8, pl.px + mv * SPEED));
 
-    // grab a ladder
-    if ((keys.up || keys.down) && pl.onGround) {
-      for (const lad of level.ladders) {
-        const lx = (lad.x + 0.5) * TILE;
-        if (Math.abs(pl.px - lx) >= 11) continue;
-        const topY = lad.y1 * TILE, botY = lad.y2 * TILE;
-        if (keys.up && pl.py <= botY + 2 && pl.py > topY + 2) {
-          pl.climbing = true; pl.ladder = lad; pl.px = lx;
-          pl.onGround = false; pl.ride = null; pl.vy = 0;
+    // use key (up): cannon, then transporter
+    if (upQueued && pl.onGround) {
+      for (const c of level.cannons) {
+        if (Math.abs(pl.px - c.cx) < 14 && Math.abs(pl.py - c.rowY) < 3) {
+          pl.inCannon = c; pl.ride = null; pl.px = c.cx;
+          upQueued = false;
+          sfx.clunk();
           break;
         }
-        if (keys.down && Math.abs(pl.py - topY) < 4) {
-          pl.climbing = true; pl.ladder = lad; pl.px = lx;
-          pl.onGround = false; pl.ride = null; pl.vy = 0;
-          pl.py += 3;
-          break;
+      }
+      if (!pl.inCannon && upQueued && tpCooldown <= 0) {
+        for (const tp of level.transporters) {
+          if (Math.abs(pl.px - tp.bx) < 12 && Math.abs(pl.py - tp.rowY) < 3) {
+            const grp = level.tpGroups[tp.g];
+            const dst = grp[(grp.indexOf(tp) + 1) % grp.length];
+            burst(pl.px, pl.py - 18, TP_COLORS[tp.g % TP_COLORS.length], 14);
+            pl.px = dst.bx; pl.py = dst.rowY;
+            pl.onGround = true; pl.vy = 0; pl.apexY = pl.py; pl.ride = null;
+            pl.invuln = Math.max(pl.invuln, 50);
+            tpCooldown = 36;
+            upQueued = false;
+            burst(pl.px, pl.py - 18, TP_COLORS[tp.g % TP_COLORS.length], 14);
+            sfx.tp();
+            break;
+          }
         }
       }
     }
 
-    if (!pl.climbing) {
-      // jump
-      if (jumpQueued && pl.onGround) {
-        pl.vy = JUMPV; pl.onGround = false; pl.ride = null;
-        pl.apexY = pl.py;
-        sfx.jump();
-      }
-      jumpQueued = false;
-
-      if (!pl.onGround) {
-        pl.vy = Math.min(pl.vy + GRAV, TERMV);
-        const prevY = pl.py;
-        pl.py += pl.vy;
-        pl.apexY = Math.min(pl.apexY, pl.py);
-        if (pl.vy > 0) {
-          const land = findLanding(prevY, pl.py);
-          if (land) {
-            pl.py = land.surf; pl.vy = 0; pl.onGround = true;
-            pl.ride = land.elev || null;
-            if (pl.py - pl.apexY > MAXFALL) { die(); return; }
-            if (land.plat) claimUnder(land.plat);
+    if (!pl.inCannon) {
+      // grab a ladder
+      if ((keys.up || keys.down) && pl.onGround) {
+        for (const lad of level.ladders) {
+          const lx = (lad.x + 0.5) * TILE;
+          if (Math.abs(pl.px - lx) >= 11) continue;
+          const topY = lad.y1 * TILE, botY = lad.y2 * TILE;
+          if (keys.up && pl.py <= botY + 2 && pl.py > topY + 2) {
+            pl.climbing = true; pl.ladder = lad; pl.px = lx;
+            pl.onGround = false; pl.ride = null; pl.vy = 0;
+            break;
+          }
+          if (keys.down && Math.abs(pl.py - topY) < 4) {
+            pl.climbing = true; pl.ladder = lad; pl.px = lx;
+            pl.onGround = false; pl.ride = null; pl.vy = 0;
+            pl.py += 3;
+            break;
           }
         }
-        if (pl.py > H + 40) { die(); return; }
-      } else {
-        // riding elevator: follow it
-        if (pl.ride) pl.py = pl.ride.y;
-        const sup = findSupport();
-        if (!sup) {
-          pl.onGround = false; pl.vy = 0; pl.apexY = pl.py; pl.ride = null;
+      }
+
+      if (!pl.climbing) {
+        // jump
+        if (jumpQueued && pl.onGround) {
+          pl.vy = JUMPV; pl.onGround = false; pl.ride = null;
+          pl.apexY = pl.py;
+          sfx.jump();
+        }
+        jumpQueued = false;
+
+        if (!pl.onGround) {
+          pl.vy = Math.min(pl.vy + GRAV, TERMV);
+          const prevY = pl.py;
+          pl.py += pl.vy;
+          pl.apexY = Math.min(pl.apexY, pl.py);
+          if (pl.vy > 0) {
+            const land = findLanding(prevY, pl.py);
+            if (land) {
+              pl.py = land.surf;
+              if (!pl.cannonFlight && pl.py - pl.apexY > MAXFALL) { die(); return; }
+              pl.cannonFlight = false;
+              if (land.slide) {
+                pl.sliding = land.slide; pl.vy = 0; pl.onGround = false;
+                pl.apexY = pl.py;
+                sfx.slide();
+              } else {
+                pl.vy = 0; pl.onGround = true;
+                pl.ride = land.elev || null;
+                if (land.plat) claimUnder(land.plat);
+              }
+            }
+          }
+          if (pl.py > H + 40) { die(); return; }
         } else {
-          pl.ride = sup.elev || null;
-          if (sup.elev) pl.py = sup.elev.y;
-          if (sup.plat) claimUnder(sup.plat);
+          // riding elevator: follow it
+          if (pl.ride) pl.py = pl.ride.y;
+          const sup = findSupport();
+          if (!sup) {
+            pl.onGround = false; pl.vy = 0; pl.apexY = pl.py; pl.ride = null;
+          } else {
+            pl.ride = sup.elev || null;
+            if (sup.elev) pl.py = sup.elev.y;
+            if (sup.plat) claimUnder(sup.plat);
+          }
         }
       }
     }
   }
+  upQueued = false;
 
   /* --- items --- */
-  for (const it of level.items) {
-    if (it.taken) continue;
-    const ix = (it.x + 0.5) * TILE, iy = it.y * TILE;
-    if (Math.abs(pl.px - ix) < 16 && pl.py > iy - 30 && pl.py <= iy + 6) {
-      it.taken = true;
-      const def = ITEM_TYPES[it.t];
-      addScore(def.value);
-      scareTimer = SCARE_TIME;
-      sfx.pickup();
-      floaters.push({ x: ix, y: iy - 24, txt: '+' + def.value, t: 60, col: '#F0A833' });
+  if (!pl.inCannon) {
+    for (const it of level.items) {
+      if (it.taken) continue;
+      const ix = (it.x + 0.5) * TILE, iy = it.y * TILE;
+      if (Math.abs(pl.px - ix) < 16 && pl.py > iy - 30 && pl.py <= iy + 6) {
+        it.taken = true;
+        const def = ITEM_TYPES[it.t];
+        addScore(def.value);
+        scareTimer = SCARE_TIME;
+        sfx.pickup();
+        floaters.push({ x: ix, y: iy - 24, txt: '+' + def.value, t: 60, col: '#F0A833' });
+      }
     }
   }
 
@@ -620,8 +951,7 @@ function update() {
     if (m.dead) {
       if (--m.respawn <= 0) {
         m.dead = false;
-        const p = level.platforms[m.p];
-        m.x = (p.x + p.w / 2) * TILE;
+        m.x = mutantHome(m);
       }
       continue;
     }
@@ -634,7 +964,7 @@ function update() {
     m.y = p.y * TILE;
 
     // collision with Bob
-    if (pl.invuln > 0 || state !== 'playing') continue;
+    if (pl.invuln > 0 || pl.inCannon || state !== 'playing') continue;
     const overlapX = Math.abs(m.x - pl.px) < 18;
     const overlapY = pl.py > m.y - 24 && pl.py - 26 < m.y;
     if (overlapX && overlapY) {
@@ -649,9 +979,11 @@ function update() {
     }
   }
 
-  /* --- floaters --- */
+  /* --- fx --- */
   for (const f of floaters) { f.y -= 0.5; f.t--; }
   floaters = floaters.filter(f => f.t > 0);
+  for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.06; pt.t--; }
+  particles = particles.filter(p => p.t > 0);
 }
 
 /* ---------------- render ---------------- */
@@ -676,6 +1008,22 @@ function render() {
       ctx.moveTo(lx + 4, y); ctx.lineTo(lx + 16, y);
     }
     ctx.stroke();
+  }
+
+  /* slides */
+  for (const s of level.slides) {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2E4152';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(s.topX, s.topY + 5); ctx.lineTo(s.botX, s.botY + 5);
+    ctx.stroke();
+    ctx.strokeStyle = '#54708A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.topX, s.topY + 1); ctx.lineTo(s.botX, s.botY + 1);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
   }
 
   /* platforms */
@@ -717,6 +1065,27 @@ function render() {
     ctx.fillRect(ex, e.y, ew, 2);
   }
 
+  /* transporter booths */
+  for (const tp of level.transporters) {
+    const col = TP_COLORS[tp.g % TP_COLORS.length];
+    const bx = tp.bx, y = tp.rowY;
+    ctx.fillStyle = '#3D5164';
+    ctx.fillRect(bx - 14, y - 42, 4, 42);
+    ctx.fillRect(bx + 10, y - 42, 4, 42);
+    ctx.fillRect(bx - 14, y - 47, 28, 5);
+    ctx.globalAlpha = 0.10 + 0.06 * Math.sin(frame * 0.08 + tp.bx);
+    ctx.fillStyle = col;
+    ctx.fillRect(bx - 10, y - 42, 20, 42);
+    ctx.globalAlpha = 0.55;
+    for (let k = 0; k < 3; k++) {
+      const yy = y - 4 - ((frame * 0.8 + k * 13) % 38);
+      ctx.fillRect(bx - 8, yy, 16, 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = col;
+    ctx.fillRect(bx - 14, y - 47, 28, 2);
+  }
+
   /* items */
   for (const it of level.items) {
     if (it.taken) continue;
@@ -746,18 +1115,52 @@ function render() {
       drawMap(ctx, BOB_STAND, BOB_PAL, pl.px, pl.py, 2, pl.facing);
       ctx.restore();
     }
-  } else if (state !== 'menu') {
+  } else if (state !== 'menu' && !pl.inCannon) {
     const blink = pl.invuln > 0 && Math.floor(frame / 4) % 2 === 0;
     if (!blink) {
       let map = BOB_STAND;
       if (pl.climbing) map = Math.floor(pl.anim) % 2 ? BOB_CLIMB1 : BOB_CLIMB2;
-      else if (!pl.onGround) map = BOB_JUMP;
+      else if (pl.sliding || !pl.onGround) map = BOB_JUMP;
       else if (keys.left || keys.right) map = Math.floor(pl.anim) % 2 ? BOB_WALK1 : BOB_WALK2;
       drawMap(ctx, map, BOB_PAL, pl.px, pl.py, 2, pl.facing);
     }
   }
 
-  /* floaters */
+  /* cannons (in front so Bob disappears inside) */
+  for (const c of level.cannons) {
+    const y = c.rowY;
+    ctx.strokeStyle = '#2E4152';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.moveTo(c.r0 - 12, y - 2); ctx.lineTo(c.r1 + 12, y - 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#8C2B20';
+    ctx.fillRect(c.cx - 14, y - 10, 28, 9);
+    ctx.fillStyle = '#F0A833';
+    ctx.fillRect(c.cx - 14, y - 10, 28, 2);
+    ctx.fillStyle = '#4A6378';
+    ctx.fillRect(c.cx - 7, y - 40, 14, 31);
+    ctx.fillStyle = '#54708A';
+    ctx.fillRect(c.cx - 7, y - 40, 14, 4);
+    if (pl.inCannon === c) {
+      // Bob's hat peeking out of the muzzle
+      ctx.fillStyle = '#C9402E';
+      ctx.fillRect(c.cx - 5, y - 46, 10, 5);
+      ctx.fillStyle = '#F0A833';
+      ctx.fillRect(c.cx - 7, y - 42, 14, 2);
+    }
+  }
+
+  /* fx */
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.min(1, pt.t / 20);
+    ctx.fillStyle = pt.col;
+    ctx.fillRect(pt.x - 1, pt.y - 1, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+
   ctx.font = '700 13px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'center';
   for (const f of floaters) {
@@ -846,14 +1249,15 @@ function drawCast(canvasEl) {
 function showMenu() {
   showModal({
     title: 'MINER 2049ER',
-    sub: 'a bounty bob tribute',
+    sub: 'ten stations of the uranium mine',
     body:
       '<canvas class="cast" id="castCv" width="230" height="60"></canvas>' +
       '<span class="rules">' +
       '<b class="amber">&#9632;</b> Walk every platform section to <b>claim</b> it<br>' +
       '<b class="teal">&#9679;</b> Mutants are deadly &mdash; grab <b>equipment</b> to stun them<br>' +
       '<b class="red">&#9660;</b> Don\'t fall too far, and watch your <b>air supply</b><br>' +
-      '<b>&#8593;&#8595;</b> Ladders climb, <b>Space</b> jumps, lifts ride themselves' +
+      '<b>&#8593;</b> climbs ladders, boards <b>transporters</b> and <b>cannons</b><br>' +
+      '<b>&#9670;</b> Chutes slide you down &mdash; cannons fire with <b>Space</b>' +
       '</span>',
     btn: 'START SHIFT',
     onClick: () => { hideModal(); startGame(); }
@@ -869,7 +1273,7 @@ window.addEventListener('keydown', (ev) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) ev.preventDefault();
   if (c === 'ArrowLeft' || c === 'KeyA') keys.left = true;
   if (c === 'ArrowRight' || c === 'KeyD') keys.right = true;
-  if (c === 'ArrowUp' || c === 'KeyW') keys.up = true;
+  if (c === 'ArrowUp' || c === 'KeyW') { keys.up = true; if (!ev.repeat) upQueued = true; }
   if (c === 'ArrowDown' || c === 'KeyS') keys.down = true;
   if (c === 'Space' && !ev.repeat) jumpQueued = true;
   if (c === 'KeyP' && !ev.repeat) togglePause();
