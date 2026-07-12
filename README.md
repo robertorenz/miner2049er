@@ -6,6 +6,8 @@ A browser-based tribute to Big Five Software's 1982 classic **Miner 2049er**. Yo
 
 Open `index.html` in any modern browser. No build step, no dependencies.
 
+Pick your starting station (1–10) on the title screen — the choice is remembered between sessions.
+
 ## How to play
 
 - **Claim** every section of every platform by walking over it — claimed sections glow amber. Claim 100% to secure the station.

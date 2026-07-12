@@ -134,6 +134,22 @@
   .modal .body .rules .teal{color:var(--teal);}
   .modal .body .rules .red{color:var(--red);}
   canvas.cast{image-rendering:pixelated;margin:2px auto 14px;display:block;}
+  .stgrid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:16px 0 8px;}
+  button.stbtn{
+    width:34px;height:30px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:6px;color:var(--muted);font-family:inherit;font-size:13px;font-weight:700;
+    cursor:pointer;transition:border-color .12s ease,color .12s ease;
+  }
+  button.stbtn:hover{border-color:var(--steel);color:var(--text);}
+  button.stbtn.sel{
+    background:linear-gradient(180deg,var(--amber-hi),var(--amber));
+    color:#181104;border-color:var(--amber);
+  }
+  button.stbtn:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+  .stname{
+    font-size:10px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;
+    margin-bottom:4px;min-height:14px;
+  }
   .modal button.primary{
     background:linear-gradient(180deg,var(--amber-hi),var(--amber));
     color:#181104;border:none;border-radius:8px;

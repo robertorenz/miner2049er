@@ -587,8 +587,10 @@ function startStation() {
   state = 'playing';
 }
 
+let menuStart = Math.min(Math.max(+(localStorage.getItem('m2049-start') || 1), 1), LEVELS.length);
+
 function startGame() {
-  score = 0; lives = 3; stationNum = 1; loop = 0; nextLifeAt = 10000;
+  score = 0; lives = 3; stationNum = menuStart; loop = 0; nextLifeAt = 10000;
   startStation();
 }
 
@@ -715,7 +717,7 @@ function afterDeath() {
               ? '<span style="color:var(--teal)">&#9733; NEW HIGH SCORE &#9733;</span>'
               : 'High score: <b>' + hiScore.toLocaleString() + '</b>'),
       btn: 'PLAY AGAIN',
-      onClick: () => { hideModal(); startGame(); }
+      onClick: () => { hideModal(); showMenu(); }
     });
   } else {
     time = timeMax;
@@ -1258,12 +1260,25 @@ function showMenu() {
       '<b class="red">&#9660;</b> Don\'t fall too far, and watch your <b>air supply</b><br>' +
       '<b>&#8593;</b> climbs ladders, boards <b>transporters</b> and <b>cannons</b><br>' +
       '<b>&#9670;</b> Chutes slide you down &mdash; cannons fire with <b>Space</b>' +
-      '</span>',
+      '</span>' +
+      '<div class="stgrid">' +
+      LEVELS.map((L, i) =>
+        `<button class="stbtn${i + 1 === menuStart ? ' sel' : ''}" data-s="${i + 1}" title="${L.name}">${i + 1}</button>`
+      ).join('') +
+      '</div>' +
+      '<div class="stname" id="stName">START AT: ' + LEVELS[menuStart - 1].name + '</div>',
     btn: 'START SHIFT',
     onClick: () => { hideModal(); startGame(); }
   });
   const cast = document.getElementById('castCv');
   if (cast) drawCast(cast);
+  const nameEl = document.getElementById('stName');
+  modalBody.querySelectorAll('.stbtn').forEach(b => b.addEventListener('click', () => {
+    menuStart = +b.dataset.s;
+    localStorage.setItem('m2049-start', String(menuStart));
+    modalBody.querySelectorAll('.stbtn').forEach(x => x.classList.toggle('sel', x === b));
+    nameEl.textContent = 'START AT: ' + LEVELS[menuStart - 1].name;
+  }));
 }
 
 /* ---------------- input ---------------- */
