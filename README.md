@@ -4,6 +4,10 @@ A browser-based tribute to Big Five Software's 1982 classic **Miner 2049er**. Yo
 
 ## Play
 
+```
+git clone https://github.com/robertorenz/miner2049er.git
+```
+
 Open `index.html` in any modern browser. No build step, no dependencies.
 
 Pick your starting station (1–10) on the title screen — the choice is remembered between sessions.
