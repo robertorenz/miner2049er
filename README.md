@@ -9,6 +9,13 @@ Comes in two flavors that share the same game engine:
 
 ## Play
 
+**Play online (GitHub Pages):**
+
+- 2D classic: **https://robertorenz.github.io/miner2049er/**
+- 2.5D remake: **https://robertorenz.github.io/miner2049er/3d.html**
+
+Or run it locally:
+
 ```
 git clone https://github.com/robertorenz/miner2049er.git
 ```
