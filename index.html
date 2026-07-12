@@ -96,13 +96,13 @@
     border-radius:4px;padding:1px 6px;font-family:inherit;font-size:10px;color:var(--text);
   }
   .keys span{margin-right:12px;white-space:nowrap;}
-  button.chip{
+  button.chip,a.chip{
     background:var(--panel2);border:1px solid var(--line);color:var(--muted);
     font-family:inherit;font-size:10px;letter-spacing:1.5px;padding:5px 12px;border-radius:6px;
-    cursor:pointer;
+    cursor:pointer;text-decoration:none;display:inline-block;
   }
-  button.chip:hover{color:var(--text);border-color:var(--steel);}
-  button.chip:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+  button.chip:hover,a.chip:hover{color:var(--text);border-color:var(--steel);}
+  button.chip:focus-visible,a.chip:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
 
   /* ---------- modal ---------- */
   .modal-backdrop{
@@ -202,7 +202,10 @@
         <span><kbd>Space</kbd> jump / fire</span>
         <span><kbd>P</kbd> pause</span>
       </div>
-      <button class="chip" id="muteBtn">SOUND: ON</button>
+      <div>
+        <a class="chip" href="3d.html">2.5D VERSION</a>
+        <button class="chip" id="muteBtn">SOUND: ON</button>
+      </div>
     </footer>
   </div>
 

@@ -1319,6 +1319,31 @@ function toggleMute() {
 muteBtn.addEventListener('click', () => { ac(); toggleMute(); muteBtn.blur(); });
 if (muted) muteBtn.textContent = 'SOUND: OFF';
 
+/* ---------------- 3D renderer bridge ----------------
+   3d.html loads game3d.js, which reads live game state through
+   this facade and installs window.M2049_RENDER in place of the
+   2D canvas renderer. index.html never sets the hook, so the
+   2D game is unaffected. */
+
+window.M2049 = {
+  TILE, W, H, SCARE_TIME,
+  LEVELS, ITEM_TYPES, TP_COLORS,
+  BOB_PAL, BOB_STAND, BOB_WALK1, BOB_WALK2, BOB_JUMP, BOB_CLIMB1, BOB_CLIMB2,
+  MUT_PAL, MUT_SCARE, MUT_FLASH, MUT_A, MUT_B,
+  pl, keys,
+  get level() { return level; },
+  get state() { return state; },
+  get frame() { return frame; },
+  get time() { return time; },
+  get timeMax() { return timeMax; },
+  get scareTimer() { return scareTimer; },
+  get deathT() { return deathT; },
+  get clearT() { return clearT; },
+  get stationNum() { return stationNum; },
+  get particles() { return particles; },
+  get floaters() { return floaters; }
+};
+
 /* ---------------- main loop ---------------- */
 
 let lastT = 0, acc = 0;
@@ -1333,7 +1358,8 @@ function loopFn(t) {
     update();
     acc -= STEP;
   }
-  render();
+  if (window.M2049_RENDER) window.M2049_RENDER();
+  else render();
   renderHUD();
 }
 

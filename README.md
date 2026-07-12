@@ -2,13 +2,18 @@
 
 A browser-based tribute to Big Five Software's 1982 classic **Miner 2049er**. You are Bounty Bob, a Mountie working through an abandoned uranium mine — claim every platform section before your air supply runs out.
 
+Comes in two flavors that share the same game engine:
+
+- **`index.html`** — the classic 2D pixel version
+- **`3d.html`** — a **2.5D remake** rendered with three.js: the same tile-perfect gameplay, drawn as a voxel diorama with real lighting, glowing claimed platforms, and a camera that leans in as Bob moves
+
 ## Play
 
 ```
 git clone https://github.com/robertorenz/miner2049er.git
 ```
 
-Open `index.html` in any modern browser. No build step, no dependencies.
+Open `index.html` (2D) or `3d.html` (2.5D) in any modern browser — the pages link to each other. No build step, no network, no dependencies to install (three.js is vendored).
 
 Pick your starting station (1–10) on the title screen — the choice is remembered between sessions.
 
@@ -63,4 +68,10 @@ High score is saved locally in your browser.
 
 ## Tech
 
-Single `index.html` + `game.js` — vanilla JavaScript, HTML5 canvas at a fixed 60 Hz timestep, pixel-art sprites defined as character maps, WebAudio synthesized sound effects. No frameworks, no assets, no network.
+Vanilla JavaScript, no build step, no network:
+
+- `game.js` — the complete simulation: fixed 60 Hz timestep, tile-based physics, mutant AI, pixel-art sprites defined as character maps, WebAudio synthesized sound effects. Also the 2D canvas renderer.
+- `index.html` — the 2D cabinet: HUD, modals, scanlines.
+- `game3d.js` — the 2.5D renderer. `game.js` exposes its live state through a small bridge (`window.M2049`) and lets an external renderer replace the 2D draw call (`window.M2049_RENDER`); this file rebuilds every sprite as instanced voxel cubes, platforms as lit boxes, and adds a headlamp light that follows Bob. One simulation, two renderers.
+- `3d.html` — the 2.5D cabinet, plus a screen-space overlay canvas for score popups.
+- `three.min.js` — vendored three.js r149, so the 3D version works offline too.
