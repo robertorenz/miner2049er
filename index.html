@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Miner 2049er</title>
+<style>
+  :root{
+    --bg:#07090C;
+    --panel:#131B23;
+    --panel2:#1A242F;
+    --line:#2A3846;
+    --amber:#F0A833;
+    --amber-hi:#FFC85E;
+    --amber-dim:#8A6420;
+    --teal:#3ECF8E;
+    --red:#E05A47;
+    --steel:#4A6378;
+    --text:#D8E1E8;
+    --muted:#78899A;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    background-image:radial-gradient(ellipse 90% 60% at 50% -10%, #101820 0%, var(--bg) 70%);
+    color:var(--text);
+    font-family:"Cascadia Mono","Consolas","Menlo",monospace;
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;padding:18px;
+  }
+  .cabinet{
+    width:min(880px,97vw);
+    background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:20px 24px 18px;
+    box-shadow:0 24px 70px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  header{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:2px 4px 14px;
+  }
+  h1{
+    font-size:26px;letter-spacing:6px;font-weight:800;color:var(--amber);
+    text-shadow:0 0 18px rgba(240,168,51,.35);
+    white-space:nowrap;
+  }
+  h1 .digits{color:var(--teal);text-shadow:0 0 18px rgba(62,207,142,.35);}
+  .tagline{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+  .hud{
+    display:flex;gap:10px;flex-wrap:wrap;
+    background:#0C1218;border:1px solid var(--line);border-radius:10px;
+    padding:10px 14px;margin-bottom:12px;
+    align-items:center;
+  }
+  .hud .stat{display:flex;flex-direction:column;gap:2px;min-width:76px;}
+  .hud .stat.grow{flex:1;min-width:140px;}
+  .hud label{font-size:9px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+  .hud .val{font-size:16px;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums;}
+  .hud .val.teal{color:var(--teal);}
+  .hud .val.lives{letter-spacing:4px;color:var(--red);}
+  .bar{
+    height:10px;background:#080D12;border:1px solid var(--line);border-radius:5px;
+    overflow:hidden;margin-top:4px;
+  }
+  .bar>i{
+    display:block;height:100%;width:100%;
+    background:linear-gradient(90deg,var(--amber-dim),var(--amber));
+    transition:width .2s linear;border-radius:4px;
+  }
+  .bar>i.low{background:linear-gradient(90deg,#7a2c22,var(--red));animation:pulse .5s infinite alternate;}
+  @keyframes pulse{from{opacity:.65}to{opacity:1}}
+  .screen{
+    position:relative;border-radius:10px;overflow:hidden;
+    border:1px solid #060a0e;
+    box-shadow:inset 0 0 60px rgba(0,0,0,.7);
+    background:#05070A;
+  }
+  canvas#game{display:block;width:100%;height:auto;image-rendering:pixelated;}
+  .scanlines{
+    position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px);
+    mix-blend-mode:multiply;
+  }
+  .vignette{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(0,0,0,.38) 100%);
+  }
+  footer{
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
+    padding:12px 4px 0;font-size:11px;color:var(--muted);letter-spacing:.5px;
+  }
+  kbd{
+    background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:4px;padding:1px 6px;font-family:inherit;font-size:10px;color:var(--text);
+  }
+  .keys span{margin-right:12px;white-space:nowrap;}
+  button.chip{
+    background:var(--panel2);border:1px solid var(--line);color:var(--muted);
+    font-family:inherit;font-size:10px;letter-spacing:1.5px;padding:5px 12px;border-radius:6px;
+    cursor:pointer;
+  }
+  button.chip:hover{color:var(--text);border-color:var(--steel);}
+  button.chip:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+
+  /* ---------- modal ---------- */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(4,7,10,.82);backdrop-filter:blur(4px);
+    display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal-backdrop.hidden{display:none;}
+  .modal{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    width:min(480px,94vw);padding:0;overflow:hidden;text-align:center;
+    box-shadow:0 30px 80px rgba(0,0,0,.7);
+    animation:modalIn .22s ease-out;
+  }
+  @keyframes modalIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+  .modal .accent{height:4px;background:linear-gradient(90deg,var(--amber-dim),var(--amber),var(--amber-dim));}
+  .modal .inner{padding:30px 34px 32px;}
+  .modal h2{
+    font-size:22px;letter-spacing:5px;color:var(--amber);margin-bottom:6px;
+    text-shadow:0 0 16px rgba(240,168,51,.3);
+  }
+  .modal .sub{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:18px;}
+  .modal .body{font-size:13px;line-height:1.75;color:var(--text);margin-bottom:22px;}
+  .modal .body .big{font-size:26px;color:var(--teal);font-weight:800;letter-spacing:2px;display:block;margin:6px 0;}
+  .modal .body .rules{
+    text-align:left;display:inline-block;color:var(--muted);font-size:12px;line-height:2;
+  }
+  .modal .body .rules b{color:var(--text);font-weight:600;}
+  .modal .body .rules .amber{color:var(--amber);}
+  .modal .body .rules .teal{color:var(--teal);}
+  .modal .body .rules .red{color:var(--red);}
+  canvas.cast{image-rendering:pixelated;margin:2px auto 14px;display:block;}
+  .modal button.primary{
+    background:linear-gradient(180deg,var(--amber-hi),var(--amber));
+    color:#181104;border:none;border-radius:8px;
+    font-family:inherit;font-weight:800;font-size:14px;letter-spacing:3px;
+    padding:13px 40px;cursor:pointer;
+    box-shadow:0 4px 18px rgba(240,168,51,.25);
+    transition:transform .08s ease, box-shadow .15s ease;
+  }
+  .modal button.primary:hover{box-shadow:0 6px 26px rgba(240,168,51,.45);transform:translateY(-1px);}
+  .modal button.primary:active{transform:translateY(1px);}
+  .modal button.primary:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
+
+  @media (prefers-reduced-motion: reduce){
+    .modal{animation:none;}
+    .bar>i.low{animation:none;}
+  }
+  @media (max-width:560px){
+    h1{font-size:18px;letter-spacing:3px;}
+    .tagline{display:none;}
+    .hud .stat{min-width:60px;}
+  }
+</style>
+</head>
+<body>
+  <div class="cabinet">
+    <header>
+      <h1>MINER <span class="digits">2049</span>ER</h1>
+      <div class="tagline">Bounty Bob reporting for duty</div>
+    </header>
+
+    <div class="hud">
+      <div class="stat"><label>Score</label><div class="val" id="hudScore">0</div></div>
+      <div class="stat"><label>High Score</label><div class="val teal" id="hudHi">0</div></div>
+      <div class="stat"><label>Station</label><div class="val" id="hudStation">1</div></div>
+      <div class="stat"><label>Lives</label><div class="val lives" id="hudLives">&#9679;&#9679;&#9679;</div></div>
+      <div class="stat grow"><label>Air Supply</label><div class="bar"><i id="timeFill"></i></div></div>
+      <div class="stat"><label>Claimed</label><div class="val" id="hudClaim">0%</div></div>
+    </div>
+
+    <div class="screen">
+      <canvas id="game" width="800" height="560"></canvas>
+      <div class="scanlines"></div>
+      <div class="vignette"></div>
+    </div>
+
+    <footer>
+      <div class="keys">
+        <span><kbd>&#8592;</kbd><kbd>&#8594;</kbd> move</span>
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> climb</span>
+        <span><kbd>Space</kbd> jump</span>
+        <span><kbd>P</kbd> pause</span>
+      </div>
+      <button class="chip" id="muteBtn">SOUND: ON</button>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="modal">
+      <div class="accent"></div>
+      <div class="inner">
+        <h2 id="modalTitle"></h2>
+        <div class="sub" id="modalSub"></div>
+        <div class="body" id="modalBody"></div>
+        <button class="primary" id="modalBtn">START</button>
+      </div>
+    </div>
+  </div>
+
+<script src="game.js"></script>
+</body>
+</html>
